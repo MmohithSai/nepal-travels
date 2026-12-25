@@ -1,14 +1,16 @@
 {% load i18n %}
 <form class="searchcard" action="{% url 'search' %}" method="get">
   <label class="field">
+    <svg class="ico" aria-hidden="true"><use href="#i-bus"/></svg>
     <span>{% trans "From" %}</span>
     <select name="from" required>
       <option value="" disabled {% if not from_city %}selected{% endif %}>{% trans "Leaving from" %}</option>
       {% for c in cities %}<option{% if c == from_city %} selected{% endif %}>{{ c }}</option>{% endfor %}
     </select>
   </label>
-  <button type="button" class="swap" data-swap aria-label="{% trans "Swap from and to" %}">⇄</button>
+  <button type="button" class="swap" data-swap aria-label="{% trans "Swap from and to" %}"><svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg></button>
   <label class="field">
+    <svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>
     <span>{% trans "To" %}</span>
     <select name="to" required>
       <option value="" disabled {% if not to_city %}selected{% endif %}>{% trans "Going to" %}</option>
@@ -16,8 +18,9 @@
     </select>
   </label>
   <label class="field">
+    <svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg>
     <span>{% trans "Date" %}</span>
     <input type="date" name="date" required value="{{ day|date:'Y-m-d' }}" min="{{ today|date:'Y-m-d' }}" max="{{ last_day|date:'Y-m-d' }}">
   </label>
-  <button class="btn btn--go">{% trans "Search buses" %}</button>
+  <button class="btn btn--go"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>{% trans "Search buses" %}</button>
 </form>

@@ -26,11 +26,13 @@
         <span><b>{{ t|stoptime:"H:i" }}</b> {{ s.stop.name }}<small>{{ t|stopfmt }} · {{ s.stop.city }}</small></span></label>
       {% endfor %}
     </fieldset>
-    <dl class="sum">
-      <dt>{% trans "Seats" %}</dt><dd data-chosen>—</dd>
-      <dt>{% trans "Total" %}</dt><dd><b data-total>₹0</b> <small class="muted" data-total-npr></small></dd>
-    </dl>
-    <button class="btn btn--wide" data-continue>{% trans "Continue" %}</button>
+    <div class="buybar">
+      <dl class="sum">
+        <dt>{% trans "Seats" %}</dt><dd data-chosen>—</dd>
+        <dt>{% trans "Total" %}</dt><dd><b data-total>₹0</b> <small class="muted" data-total-npr></small></dd>
+      </dl>
+      <button class="btn btn--wide" data-continue>{% trans "Continue" %}</button>
+    </div>
     <p class="fine">{% blocktrans %}You can choose up to {{ max_seats }} seats. Prices include taxes.{% endblocktrans %}</p>
   </aside>
 </form>

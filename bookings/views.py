@@ -144,6 +144,9 @@ def search(request):
     sort = request.GET.get("sort", "time")
     results.sort(key=lambda j: j["fare"] if sort == "price" else j["departs"])
     today = timezone.localdate()
+    last_day = today + timedelta(days=settings.SALES_WINDOW_DAYS)
+    # Date strip: a week of days around the chosen one, kept inside the sales window
+    strip_start = max(today, min(day - timedelta(days=3), last_day - timedelta(days=6)))
     return render(
         request,
         "search.html",
@@ -152,11 +155,10 @@ def search(request):
             "from_city": from_city,
             "to_city": to_city,
             "day": day,
-            "prev_day": day - timedelta(days=1) if day > today else None,
-            "next_day": day + timedelta(days=1),
+            "days": [d for d in (strip_start + timedelta(days=i) for i in range(7)) if d <= last_day],
             "cities": cities(),
             "today": today,
-            "last_day": today + timedelta(days=settings.SALES_WINDOW_DAYS),
+            "last_day": last_day,
             "sort": sort,
             "kind": kind,
             "route_qs": urlencode({"from": from_city, "to": to_city}),

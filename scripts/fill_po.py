@@ -27,16 +27,21 @@ for col, lang in enumerate(["hi", "ne"]):
     text = text.replace("#, fuzzy\nmsgid \"\"", 'msgid ""', 1)  # the header must not be fuzzy
 
     def fill(m):
-        msgid = json.loads(m.group(1))
+        msgid = json.loads(m.group(2))
         if msgid not in table:
             missing.add(msgid)
             return m.group(0)
         value = table[msgid][col]
-        if m.group(2):  # plural entry
-            return f"msgid {m.group(1)}\n{m.group(2)}msgstr[0] {quote(value[0])}\nmsgstr[1] {quote(value[1])}"
-        return f"msgid {m.group(1)}\nmsgstr {quote(value)}"
+        # makemessages guesses at new strings and marks the guess "fuzzy", which compilemessages
+        # then leaves out. The table is the real translation, so the mark comes off.
+        flags = re.sub(r"#, fuzzy\n|, fuzzy|fuzzy, ", "", m.group(1) or "")
+        if m.group(3):  # plural entry
+            return f"{flags}msgid {m.group(2)}\n{m.group(3)}msgstr[0] {quote(value[0])}\nmsgstr[1] {quote(value[1])}\n"
+        return f"{flags}msgid {m.group(2)}\nmsgstr {quote(value)}\n"
 
-    text = re.sub(r'msgid ("(?:[^"\\]|\\.)+")\n(msgid_plural .*\n)?(?:msgstr(?:\[\d\])? ".*"\n?)+', fill, text)
+    text = re.sub(
+        r'(#, .*\n)?(?:#\| .*\n)*msgid ("(?:[^"\\]|\\.)+")\n(msgid_plural .*\n)?(?:msgstr(?:\[\d\])? ".*"\n*)+', fill, text
+    )
     path.write_text(text, encoding="utf-8", newline="\n")
 
 print("Untranslated:", *sorted(missing), sep="\n  ") if missing else print("All strings translated.")

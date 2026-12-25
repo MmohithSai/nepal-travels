@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n bus %}
 {% block content %}
-<div class="wrap narrow">
+<div class="wrap narrow sheet">
   <h1 class="h2">{% trans "Cancel booking" %} {{ b.ref }}</h1>
   <p>{{ b.boarding.stop.city }} → {{ b.dropping.stop.city }} · {{ b.boards_at|stoptime }} · {% trans "Seats" %} {{ b.seats|join:", " }}</p>
   <dl class="sum">

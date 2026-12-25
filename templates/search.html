@@ -7,15 +7,23 @@
 <section class="wrap">
   <div class="results__head">
     <h1 class="h2">{{ from_city }} → {{ to_city }} <small>{{ day|date:"l, j F" }}</small></h1>
-    <div class="chips">
-      {% if prev_day %}<a class="chip" href="?{{ route_qs }}&date={{ prev_day|date:'Y-m-d' }}">← {% trans "Day before" %}</a>{% endif %}
-      <a class="chip" href="?{{ route_qs }}&date={{ next_day|date:'Y-m-d' }}">{% trans "Day after" %} →</a>
-      <span class="chips__gap"></span>
-      <a class="chip{% if sort != 'price' %} is-on{% endif %}" href="?{{ qs }}{% if kind %}&type={{ kind }}{% endif %}">{% trans "Earliest" %}</a>
-      <a class="chip{% if sort == 'price' %} is-on{% endif %}" href="?{{ qs }}&sort=price{% if kind %}&type={{ kind }}{% endif %}">{% trans "Cheapest" %}</a>
-      <a class="chip{% if kind == 'seater' %} is-on{% endif %}" href="?{{ qs }}&sort={{ sort }}{% if kind != 'seater' %}&type=seater{% endif %}">{% trans "Seater" %}</a>
-      <a class="chip{% if kind == 'sleeper' %} is-on{% endif %}" href="?{{ qs }}&sort={{ sort }}{% if kind != 'sleeper' %}&type=sleeper{% endif %}">{% trans "Sleeper" %}</a>
-    </div>
+    <span class="muted">{% blocktrans count n=results|length %}{{ n }} bus{% plural %}{{ n }} buses{% endblocktrans %}</span>
+  </div>
+
+  <nav class="datestrip" aria-label="{% trans "Date" %}">
+    {% for d in days %}
+    <a{% if d == day %} class="is-on" aria-current="date"{% endif %} href="?{{ route_qs }}&date={{ d|date:'Y-m-d' }}&sort={{ sort }}{% if kind %}&type={{ kind }}{% endif %}">
+      <span>{{ d|date:"D" }}</span><b>{{ d|date:"j" }}</b><span>{{ d|date:"M" }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <div class="chips toolbar">
+    <a class="chip{% if sort != 'price' %} is-on{% endif %}" href="?{{ qs }}{% if kind %}&type={{ kind }}{% endif %}">{% trans "Earliest" %}</a>
+    <a class="chip{% if sort == 'price' %} is-on{% endif %}" href="?{{ qs }}&sort=price{% if kind %}&type={{ kind }}{% endif %}">{% trans "Cheapest" %}</a>
+    <span class="chips__gap"></span>
+    <a class="chip{% if kind == 'seater' %} is-on{% endif %}" href="?{{ qs }}&sort={{ sort }}{% if kind != 'seater' %}&type=seater{% endif %}">{% trans "Seater" %}</a>
+    <a class="chip{% if kind == 'sleeper' %} is-on{% endif %}" href="?{{ qs }}&sort={{ sort }}{% if kind != 'sleeper' %}&type=sleeper{% endif %}">{% trans "Sleeper" %}</a>
   </div>
 
   {% for j in results %}
@@ -41,7 +49,7 @@
       <p class="price"><small>{% trans "from" %}</small> {{ j.fare|inr }}</p>
       <p class="muted">≈ {{ j.fare|npr }}</p>
       {% if j.seats_left %}
-      <p class="{% if j.seats_left < 8 %}warn{% else %}muted{% endif %}">{% blocktrans count n=j.seats_left %}{{ n }} seat left{% plural %}{{ n }} seats left{% endblocktrans %}</p>
+      <p class="seatsleft{% if j.seats_left < 8 %} is-low{% endif %}">{% blocktrans count n=j.seats_left %}{{ n }} seat left{% plural %}{{ n }} seats left{% endblocktrans %}</p>
       <a class="btn" href="{% url 'trip' j.trip.pk %}?{{ route_qs }}">{% trans "Select seats" %}</a>
       {% else %}
       <p class="warn">{% trans "Sold out" %}</p>
@@ -50,6 +58,7 @@
   </article>
   {% empty %}
   <div class="empty">
+    <svg class="ico" aria-hidden="true"><use href="#i-bus"/></svg>
     <h2 class="h3">{% trans "No buses on this day" %}</h2>
     <p>{% trans "Try the day before or after. We sell only journeys that cross the India–Nepal border." %}</p>
   </div>

@@ -4,19 +4,19 @@
 {% block content %}
 <div class="wrap narrow">
   {% if b.status == "confirmed" %}
-    <div class="banner banner--ok"><h1 class="h2">{% trans "Booking confirmed" %}</h1>
+    <div class="banner banner--ok"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><h1 class="h2">{% trans "Booking confirmed" %}</h1>
       <p>{% if b.email %}{% blocktrans with email=b.email %}Your ticket has been sent to {{ email }}.{% endblocktrans %}{% endif %}</p></div>
   {% elif b.status == "cancelled" %}
     <div class="banner"><h1 class="h2">{% trans "Booking cancelled" %}</h1></div>
   {% elif paid_unconfirmed %}
-    <div class="banner banner--bad"><h1 class="h2">{% trans "Sorry, your seats were no longer available" %}</h1>
+    <div class="banner banner--bad"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg><h1 class="h2">{% trans "Sorry, your seats were no longer available" %}</h1>
       <p>{% trans "Your payment arrived after the hold ran out and the seats had been sold. A full refund has been started automatically." %}</p></div>
   {% elif b.hold_live %}
-    <div class="banner"><h1 class="h2">{% trans "Almost there" %}</h1>
+    <div class="banner"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><h1 class="h2">{% trans "Almost there" %}</h1>
       <p>{% trans "Seats held for" %} <b data-countdown="{{ b.hold_expires_at.isoformat }}">…</b></p>
       <a class="btn" href="{% url 'passengers' b.token %}">{% trans "Continue booking" %}</a></div>
   {% else %}
-    <div class="banner banner--bad"><h1 class="h2">{% trans "This booking was not completed" %}</h1>
+    <div class="banner banner--bad"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg><h1 class="h2">{% trans "This booking was not completed" %}</h1>
       <p>{% trans "The hold on the seats ran out before payment. Nothing was charged; if money did leave your account it is refunded automatically." %}</p>
       <a class="btn" href="{% url 'home' %}">{% trans "Search again" %}</a></div>
   {% endif %}

@@ -21,11 +21,13 @@
         {% for s, t in drops %}<option value="{{ s.pk }}"{% if forloop.last %} selected{% endif %}>{{ s.stop }} · {{ t|stoptime }}</option>{% endfor %}
       </select>
     </fieldset>
-    <dl class="sum">
-      <dt>Seats</dt><dd data-chosen>—</dd>
-      <dt>Total</dt><dd><b data-total>₹0</b> <small class="muted" data-total-npr></small></dd>
-    </dl>
-    <button class="btn btn--wide" data-continue>Hold seats</button>
+    <div class="buybar">
+      <dl class="sum">
+        <dt>Seats</dt><dd data-chosen>—</dd>
+        <dt>Total</dt><dd><b data-total>₹0</b> <small class="muted" data-total-npr></small></dd>
+      </dl>
+      <button class="btn btn--wide" data-continue>Hold seats</button>
+    </div>
     <p class="fine">Only journeys that cross the border can be sold.</p>
   </aside>
 </form>

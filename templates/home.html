@@ -25,20 +25,64 @@
       <span class="route__city">{{ a.city }}</span>
       <span class="route__road" aria-hidden="true"></span>
       <span class="route__city">{{ b.city }}</span>
-      <span class="route__cta">{% trans "See buses" %} →</span>
+      <span class="route__cta">{% trans "See buses" %} <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></span>
     </a>
     {% endfor %}
   </div>
 </section>
 {% endif %}
 
-<section class="band band--tint">
+<section class="band">
+  <h2>{% trans "How it works" %}</h2>
+  <ol class="how">
+    <li><strong>{% trans "Search your route" %}</strong>{% trans "Choose your cities and travel date to see every bus that day." %}</li>
+    <li><strong>{% trans "Pick your seat" %}</strong>{% trans "See the bus layout and choose the exact seat or berth you want." %}</li>
+    <li><strong>{% trans "Pay and travel" %}</strong>{% trans "Pay in rupees and get your ticket by email, ready to show when you board." %}</li>
+  </ol>
+</section>
+
+<section class="band">
   <h2>{% trans "Made for this journey" %}</h2>
   <ul class="perks">
-    <li><strong>{% trans "Border-ready ticket" %}</strong>{% trans "Your nationality and ID are on the passenger list the crew hands to immigration." %}</li>
-    <li><strong>{% trans "Pay in INR, see NPR" %}</strong>{% trans "UPI, cards and net banking. Every price is also shown in Nepali rupees." %}</li>
-    <li><strong>{% trans "Your seat is held while you pay" %}</strong>{% trans "Once you choose a seat, nobody else can take it for 12 minutes." %}</li>
-    <li><strong>{% trans "Both clocks, clearly" %}</strong>{% trans "Every time is marked IST or NPT, so the 15-minute difference never surprises you." %}</li>
+    <li><svg class="ico" aria-hidden="true"><use href="#i-id"/></svg><strong>{% trans "Border-ready ticket" %}</strong>{% trans "Your nationality and ID are on the passenger list the crew hands to immigration." %}</li>
+    <li><svg class="ico" aria-hidden="true"><use href="#i-rupee"/></svg><strong>{% trans "Pay in INR, see NPR" %}</strong>{% trans "UPI, cards and net banking. Every price is also shown in Nepali rupees." %}</li>
+    <li><svg class="ico" aria-hidden="true"><use href="#i-seat"/></svg><strong>{% trans "Your seat is held while you pay" %}</strong>{% trans "Once you choose a seat, nobody else can take it for 12 minutes." %}</li>
+    <li><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><strong>{% trans "Both clocks, clearly" %}</strong>{% trans "Every time is marked IST or NPT, so the 15-minute difference never surprises you." %}</li>
   </ul>
+</section>
+
+{# Answers reuse the wording of the documents, refunds and ticket pages, so they cannot drift apart. #}
+<section class="band">
+  <h2>{% trans "Questions people ask" %}</h2>
+  <div class="faq">
+    <details>
+      <summary>{% trans "Which ID do I need at the border?" %} <svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <p>{% trans "Indian citizens: passport or voter ID. Nepali citizens: passport or citizenship certificate. Everyone else: passport and visa. Aadhaar alone may be refused." %}
+        <a href="{% url 'page' 'documents' %}">{% trans "Travel documents" %}</a></p>
+    </details>
+    <details>
+      <summary>{% trans "How do I pay?" %} <svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <p>{% trans "UPI, cards and net banking through Razorpay. We never see your card details. Charged in Indian rupees." %}</p>
+    </details>
+    <details>
+      <summary>{% trans "Can I cancel my ticket?" %} <svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <p>{% trans "Cancel from My bookings or the link in your ticket email." %}
+        {% trans "Online payments are refunded to the original payment method. Banks usually take 5–7 working days." %}
+        <a href="{% url 'page' 'refunds' %}">{% trans "Cancellation and refunds" %}</a></p>
+    </details>
+    <details>
+      <summary>{% trans "How much luggage can I bring?" %} <svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <p>{% trans "Baggage: 2 pieces, 25 kg in total per passenger. No commercial goods." %}</p>
+    </details>
+    <details>
+      <summary>{% trans "Are the times in India time or Nepal time?" %} <svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <p>{% trans "Every time is marked IST or NPT, so the 15-minute difference never surprises you." %}
+        {% trans "Nepal time (NPT) is 15 minutes ahead of India time (IST)." %}</p>
+    </details>
+    <details>
+      <summary>{% trans "When should I reach the boarding point?" %} <svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+      <p>{% trans "Reach the boarding point 60 minutes early." %}</p>
+    </details>
+  </div>
 </section>
 {% endblock %}
