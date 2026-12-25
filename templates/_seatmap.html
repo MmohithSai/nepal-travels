@@ -1,0 +1,30 @@
+{% load i18n bus %}
+<div class="seatmap" data-seatmap data-max="{{ max_seats }}" data-taken-url="{% url 'taken' trip.pk %}">
+  <ul class="legend">
+    <li><i class="seat-demo"></i>{% trans "Free" %}</li>
+    <li><i class="seat-demo is-on"></i>{% trans "Yours" %}</li>
+    <li><i class="seat-demo is-taken"></i>{% trans "Taken" %}</li>
+  </ul>
+  <div class="decks">
+    {% for deck in decks %}
+    <div class="deck deck--{{ deck.kind }}">
+      <p class="deck__name">
+        {% if deck.name %}{{ deck.name }} · {% endif %}{% if deck.kind == "sleeper" %}{% trans "Sleeper" %}{% else %}{% trans "Seater" %}{% endif %}
+        {% if forloop.first %}<span class="wheel" aria-hidden="true"></span>{% endif %}
+      </p>
+      {% for row in deck.rows %}
+      <div class="deck__row">
+        {% for seat in row %}
+          {% if seat %}
+          <label class="seat{% if seat.taken %} is-taken{% endif %}" title="{{ seat.label }} · {{ seat.fare|inr }}">
+            <input type="checkbox" name="seats" value="{{ seat.label }}" data-fare="{{ seat.fare }}"{% if seat.taken %} disabled data-taken="1"{% endif %}>
+            <span>{{ seat.label }}</span>
+          </label>
+          {% else %}<span class="seat seat--gap"></span>{% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>

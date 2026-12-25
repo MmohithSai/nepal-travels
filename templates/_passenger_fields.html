@@ -1,0 +1,19 @@
+{% load i18n %}
+{% for seat, form in forms %}
+<fieldset class="pax">
+  <legend>{% trans "Seat" %} {{ seat }}</legend>
+  {{ form.non_field_errors }}
+  <div class="formgrid">{{ form.as_div }}</div>
+</fieldset>
+{% endfor %}
+<fieldset class="pax">
+  <legend>{% trans "Contact" %}</legend>
+  <div class="formgrid formgrid--two">{{ contact.as_div }}</div>
+</fieldset>
+<div class="note">
+  <b>{% trans "At the border you must show the original ID named here." %}</b>
+  {% trans "Indian citizens: passport or voter ID. Nepali citizens: passport or citizenship certificate. Everyone else: passport and visa. Aadhaar alone may be refused." %}
+  {% if b.boarding.stop.country == "NP" %}
+  <br>{% trans "Foreign nationals with an Indian e-visa: e-visas are not accepted for entry at every land border post. Check that yours is valid for this route before you pay." %}
+  {% endif %}
+</div>

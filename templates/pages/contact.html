@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block content %}
+<div class="wrap narrow prose">
+  <h1 class="h2">{% trans "Help and complaints" %}</h1>
+  <p>{% trans "Phone and WhatsApp:" %} <b>{{ SUPPORT_PHONE }}</b><br>{% trans "Email:" %} <a href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a></p>
+  <p>{% trans "Please have your PNR ready." %}</p>
+  <h2 class="h3">{% trans "Complaints" %}</h2>
+  <p>{% trans "Write to our grievance officer at the email above. We acknowledge every complaint within 48 hours and resolve it within one month." %}</p>
+</div>
+{% endblock %}

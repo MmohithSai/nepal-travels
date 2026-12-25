@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Passengers" %} – {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="wrap twocol">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <ol class="steps"><li>{% trans "Seats" %}</li><li class="is-on">{% trans "Passengers" %}</li><li>{% trans "Payment" %}</li></ol>
+    <h1 class="h2">{% trans "Who is travelling?" %}</h1>
+    {% include "_passenger_fields.html" %}
+    <button class="btn btn--wide">{% trans "Continue to payment" %}</button>
+  </form>
+  {% include "_summary.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load i18n bus %}
+{% block title %}{{ from_city }} → {{ to_city }} – {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="searchbar">{% include "_search_form.html" %}</div>
+
+<section class="wrap">
+  <div class="results__head">
+    <h1 class="h2">{{ from_city }} → {{ to_city }} <small>{{ day|date:"l, j F" }}</small></h1>
+    <div class="chips">
+      {% if prev_day %}<a class="chip" href="?{{ route_qs }}&date={{ prev_day|date:'Y-m-d' }}">← {% trans "Day before" %}</a>{% endif %}
+      <a class="chip" href="?{{ route_qs }}&date={{ next_day|date:'Y-m-d' }}">{% trans "Day after" %} →</a>
+      <span class="chips__gap"></span>
+      <a class="chip{% if sort != 'price' %} is-on{% endif %}" href="?{{ qs }}{% if kind %}&type={{ kind }}{% endif %}">{% trans "Earliest" %}</a>
+      <a class="chip{% if sort == 'price' %} is-on{% endif %}" href="?{{ qs }}&sort=price{% if kind %}&type={{ kind }}{% endif %}">{% trans "Cheapest" %}</a>
+      <a class="chip{% if kind == 'seater' %} is-on{% endif %}" href="?{{ qs }}&sort={{ sort }}{% if kind != 'seater' %}&type=seater{% endif %}">{% trans "Seater" %}</a>
+      <a class="chip{% if kind == 'sleeper' %} is-on{% endif %}" href="?{{ qs }}&sort={{ sort }}{% if kind != 'sleeper' %}&type=sleeper{% endif %}">{% trans "Sleeper" %}</a>
+    </div>
+  </div>
+
+  {% for j in results %}
+  <article class="tripcard">
+    <div class="tripcard__bus">
+      <h2 class="h3">{{ j.trip.bus.name }}</h2>
+      <ul class="tags">{% for a in j.trip.bus.amenity_list %}<li>{{ a }}</li>{% endfor %}</ul>
+    </div>
+    <div class="tripcard__times">
+      <div class="when">
+        <b>{{ j.departs|stoptime:"H:i" }}</b>
+        <span>{{ j.departs|stopfmt }}</span>
+        <span>{{ j.boards.0.0.stop.city }}</span>
+      </div>
+      <div class="road"><span>{{ j.minutes|duration }}</span><i aria-hidden="true"></i><span>{% trans "1 border crossing" %}</span></div>
+      <div class="when when--end">
+        <b>{{ j.arrives|stoptime:"H:i" }}</b>
+        <span>{{ j.arrives|stopfmt }}</span>
+        <span>{{ j.drops.0.0.stop.city }}</span>
+      </div>
+    </div>
+    <div class="tripcard__buy">
+      <p class="price"><small>{% trans "from" %}</small> {{ j.fare|inr }}</p>
+      <p class="muted">≈ {{ j.fare|npr }}</p>
+      {% if j.seats_left %}
+      <p class="{% if j.seats_left < 8 %}warn{% else %}muted{% endif %}">{% blocktrans count n=j.seats_left %}{{ n }} seat left{% plural %}{{ n }} seats left{% endblocktrans %}</p>
+      <a class="btn" href="{% url 'trip' j.trip.pk %}?{{ route_qs }}">{% trans "Select seats" %}</a>
+      {% else %}
+      <p class="warn">{% trans "Sold out" %}</p>
+      {% endif %}
+    </div>
+  </article>
+  {% empty %}
+  <div class="empty">
+    <h2 class="h3">{% trans "No buses on this day" %}</h2>
+    <p>{% trans "Try the day before or after. We sell only journeys that cross the India–Nepal border." %}</p>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

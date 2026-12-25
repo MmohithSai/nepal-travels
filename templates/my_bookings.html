@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load i18n bus %}
+{% block content %}
+<div class="wrap narrow">
+  <div class="results__head">
+    <h1 class="h2">{% trans "My bookings" %} <small>{{ customer_email }}</small></h1>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="chip">{% trans "Log out" %}</button></form>
+  </div>
+  {% for b in bookings %}
+  <a class="tripcard tripcard--link" href="{% url 'booking' b.token %}">
+    <div><h2 class="h3">{{ b.boarding.stop.city }} → {{ b.dropping.stop.city }}</h2><p class="muted">{{ b.boards_at|stoptime }}</p></div>
+    <div><p>PNR <b>{{ b.ref }}</b></p><p class="muted">{% trans "Seats" %} {{ b.seats|join:", " }}</p></div>
+    <div class="tripcard__buy"><p class="price">{{ b.amount|inr }}</p><p class="status status--{{ b.status }}">{{ b.get_status_display }}</p></div>
+  </a>
+  {% empty %}
+  <div class="empty"><h2 class="h3">{% trans "No bookings yet" %}</h2><a class="btn" href="{% url 'home' %}">{% trans "Search buses" %}</a></div>
+  {% endfor %}
+</div>
+{% endblock %}

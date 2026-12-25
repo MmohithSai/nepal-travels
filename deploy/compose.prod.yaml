@@ -1,0 +1,32 @@
+# Production: run on the Droplet from the project folder with
+#   docker compose -f deploy/compose.prod.yaml up -d --build
+# The database is DigitalOcean Managed PostgreSQL (DATABASE_URL in .env), not a container.
+services:
+  web: &app
+    build: ..
+    env_file: ../.env
+    restart: unless-stopped
+    command: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi -b 0.0.0.0:8000 -w 5 --timeout 30 --access-logfile -"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 30s
+
+  worker:
+    <<: *app
+    command: python manage.py run_worker
+    healthcheck:
+      disable: true
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    env_file: ../.env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+volumes:
+  caddy_data:

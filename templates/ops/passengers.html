@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load bus %}
+{% block content %}
+<div class="wrap twocol">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "ops/_nav.html" %}
+    <h1 class="h2">Passenger details</h1>
+    {% include "_passenger_fields.html" %}
+    {% if b.agent %}
+    <p class="note">{{ b.amount|inr }} less your commission will be added to your account.</p>
+    {% else %}
+    <fieldset class="pax"><legend>Payment received</legend>
+      <label class="pick"><input type="radio" name="method" value="cash" checked><span><b>Cash</b></span></label>
+      <label class="pick"><input type="radio" name="method" value="upi"><span><b>UPI at counter</b></span></label>
+    </fieldset>
+    {% endif %}
+    <button class="btn btn--wide">Confirm and issue ticket · {{ b.amount|inr }}</button>
+  </form>
+  {% include "_summary.html" %}
+</div>
+{% endblock %}

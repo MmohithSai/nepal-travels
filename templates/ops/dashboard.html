@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load bus %}
+{% block content %}
+<div class="wrap">
+  {% include "ops/_nav.html" %}
+  <div class="results__head">
+    <h1 class="h2">Trips <small>3 days from {{ day|date:"D j M" }}</small></h1>
+    <form class="chips"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}"><button class="chip">Go</button></form>
+  </div>
+  {% if balance is not None %}
+  <p class="note"><b>Your account:</b> you owe {{ balance|inr }} of a {{ request.agent.credit_limit|inr }} limit. Commission {{ request.agent.commission_percent }}%.</p>
+  {% endif %}
+  <table class="table">
+    <tr><th>Departure (first stop)</th><th>Route</th><th>Bus</th><th class="num">Sold</th><th></th></tr>
+    {% for t, seats in trips %}
+    <tr>
+      <td>{{ t.departs_at|date:"D j M, H:i" }} IST</td><td>{{ t.route }}</td><td>{{ t.bus.name }}</td>
+      <td class="num">{{ t.sold }} / {{ seats }}</td>
+      <td class="num">
+        {% if t.status == "scheduled" %}<a class="chip is-on" href="{% url 'ops:sell' t.pk %}">Sell</a>{% else %}<span class="warn">Cancelled</span>{% endif %}
+        {% if user.is_staff %}<a class="chip" href="{% url 'ops:manifest' t.pk %}">Manifest</a>{% endif %}
+      </td>
+    </tr>
+    {% empty %}<tr><td colspan="5">No trips on these days.</td></tr>
+    {% endfor %}
+  </table>
+
+  {% if sales is not None %}
+  <h2 class="h3">My recent sales</h2>
+  <table class="table">
+    <tr><th>PNR</th><th>Trip</th><th>Status</th><th class="num">Fare</th><th class="num">Commission</th></tr>
+    {% for b in sales %}
+    <tr><td><a href="{% url 'booking' b.token %}">{{ b.ref }}</a></td><td>{{ b.trip }}</td><td>{{ b.get_status_display }}</td><td class="num">{{ b.amount|inr }}</td><td class="num">{{ b.commission|inr }}</td></tr>
+    {% empty %}<tr><td colspan="5">No sales yet.</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

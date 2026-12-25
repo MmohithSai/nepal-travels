@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load i18n bus %}
+{% block title %}{% trans "Payment" %} – {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="wrap twocol">
+  <section>
+    <ol class="steps"><li>{% trans "Seats" %}</li><li>{% trans "Passengers" %}</li><li class="is-on">{% trans "Payment" %}</li></ol>
+    <h1 class="h2">{% trans "Pay securely" %}</h1>
+    <table class="table">
+      <tr><th>{% trans "Seat" %}</th><th>{% trans "Passenger" %}</th><th class="num">{% trans "Fare" %}</th></tr>
+      {% for p in b.passengers.all %}<tr><td>{{ p.seat }}</td><td>{{ p.name }}</td><td class="num">{{ p.fare|inr }}</td></tr>{% endfor %}
+      <tr class="table__total"><td colspan="2">{% trans "Total" %}</td><td class="num">{{ b.amount|inr }}</td></tr>
+    </table>
+
+    <form method="post" action="{% url 'paid' b.token %}" id="paid-form">
+      {% csrf_token %}
+      <input type="hidden" name="razorpay_order_id" value="{{ checkout.order_id }}">
+      <input type="hidden" name="razorpay_payment_id">
+      <input type="hidden" name="razorpay_signature">
+      {% if fake %}
+      <p class="note"><b>Development mode.</b> No Razorpay keys are set, so no real payment is taken.</p>
+      <button class="btn btn--wide">Simulate successful payment of {{ b.amount|inr }}</button>
+      {% else %}
+      <button type="button" class="btn btn--wide" id="pay-btn">{% blocktrans with amount=b.amount|inr %}Pay {{ amount }}{% endblocktrans %}</button>
+      {% endif %}
+    </form>
+    <p class="fine">{% trans "UPI, cards and net banking through Razorpay. We never see your card details. Charged in Indian rupees." %}
+      <a href="{% url 'page' 'refunds' %}">{% trans "Cancellation and refunds" %}</a></p>
+  </section>
+  {% include "_summary.html" %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if not fake %}
+{{ checkout|json_script:"checkout" }}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+  const form = document.getElementById('paid-form');
+  const options = JSON.parse(document.getElementById('checkout').textContent);
+  options.handler = (r) => {
+    form.razorpay_payment_id.value = r.razorpay_payment_id;
+    form.razorpay_signature.value = r.razorpay_signature;
+    form.submit();
+  };
+  const open = () => new Razorpay(options).open();
+  document.getElementById('pay-btn').addEventListener('click', open);
+  open();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wrap tiny">
+  <h1 class="h2">Sales desk login</h1>
+  <p>For counter staff and agents.</p>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="formgrid formgrid--one">
+      <div>{{ form.username.errors }}<label for="id_username">Username</label>{{ form.username }}</div>
+      <div>{{ form.password.errors }}<label for="id_password">Password</label>{{ form.password }}</div>
+      <div>{{ form.otp_token.errors }}<label for="id_otp_token">Authenticator code (if you have set one up)</label>{{ form.otp_token }}</div>
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn btn--wide">Log in</button>
+  </form>
+</div>
+{% endblock %}

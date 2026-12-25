@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load bus %}
+{% block body_class %}is-print{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="noprint">{% include "ops/_nav.html" %}
+    <div class="actions"><button class="btn" onclick="window.print()">Print (2 copies for the border)</button>
+    <a class="btn btn--ghost" href="?format=csv">Download CSV</a></div>
+  </div>
+  <h1 class="h2">Passenger manifest</h1>
+  <p><b>{{ SITE_NAME }}</b> · {{ trip.route }} · Departure {{ trip.departs_at|date:"D j M Y, H:i" }} IST · Bus {{ trip.bus }}</p>
+  <p>Passengers: <b>{{ people|length }}</b>
+    {% for n in by_nat %} · {% if n.nationality == "IN" %}Indian{% elif n.nationality == "NP" %}Nepali{% else %}Other{% endif %}: {{ n.n }}{% endfor %}</p>
+  <table class="table table--tight">
+    <tr><th>#</th><th>Seat</th><th>Name</th><th>Age</th><th>Sex</th><th>Nationality</th><th>ID type</th><th>ID number</th><th>From</th><th>To</th><th>Phone</th><th>PNR</th><th>Bags</th></tr>
+    {% for p in people %}
+    <tr><td>{{ forloop.counter }}</td><td>{{ p.seat }}</td><td>{{ p.name }}</td><td>{{ p.age }}</td><td>{{ p.gender }}</td><td>{{ p.get_nationality_display }}</td>
+      <td>{{ p.get_id_type_display }}</td><td>{{ p.id_number }}</td><td>{{ p.booking.boarding.stop.city }}</td><td>{{ p.booking.dropping.stop.city }}</td>
+      <td>{{ p.booking.phone }}</td><td>{{ p.booking.ref }}</td><td class="blank"></td></tr>
+    {% empty %}<tr><td colspan="13">No confirmed passengers.</td></tr>
+    {% endfor %}
+  </table>
+  <p class="sign">Crew signature: ____________________ &nbsp; Date: ____________</p>
+</div>
+{% endblock %}

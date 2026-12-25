@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load i18n bus %}
+{% block title %}PNR {{ b.ref }} – {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+  {% if b.status == "confirmed" %}
+    <div class="banner banner--ok"><h1 class="h2">{% trans "Booking confirmed" %}</h1>
+      <p>{% if b.email %}{% blocktrans with email=b.email %}Your ticket has been sent to {{ email }}.{% endblocktrans %}{% endif %}</p></div>
+  {% elif b.status == "cancelled" %}
+    <div class="banner"><h1 class="h2">{% trans "Booking cancelled" %}</h1></div>
+  {% elif paid_unconfirmed %}
+    <div class="banner banner--bad"><h1 class="h2">{% trans "Sorry, your seats were no longer available" %}</h1>
+      <p>{% trans "Your payment arrived after the hold ran out and the seats had been sold. A full refund has been started automatically." %}</p></div>
+  {% elif b.hold_live %}
+    <div class="banner"><h1 class="h2">{% trans "Almost there" %}</h1>
+      <p>{% trans "Seats held for" %} <b data-countdown="{{ b.hold_expires_at.isoformat }}">…</b></p>
+      <a class="btn" href="{% url 'passengers' b.token %}">{% trans "Continue booking" %}</a></div>
+  {% else %}
+    <div class="banner banner--bad"><h1 class="h2">{% trans "This booking was not completed" %}</h1>
+      <p>{% trans "The hold on the seats ran out before payment. Nothing was charged; if money did leave your account it is refunded automatically." %}</p>
+      <a class="btn" href="{% url 'home' %}">{% trans "Search again" %}</a></div>
+  {% endif %}
+
+  <article class="ticket ticket--big">
+    <header class="ticket__head">
+      <span class="brand brand--small">{{ SITE_NAME }}</span>
+      <span class="ticket__pnr">PNR <b>{{ b.ref }}</b></span>
+    </header>
+    <div class="ticket__leg">
+      <div><small>{% trans "Boarding point" %}</small><b>{{ b.boarding.stop.city }}</b><span>{{ b.boarding.stop.name }}</span><span>{{ b.boards_at|stoptime }}</span></div>
+      <div class="ticket__arrow" aria-hidden="true"></div>
+      <div><small>{% trans "Dropping point" %}</small><b>{{ b.dropping.stop.city }}</b><span>{{ b.dropping.stop.name }}</span><span>{{ b.drops_at|stoptime }}</span></div>
+    </div>
+    <div class="ticket__tear" aria-hidden="true"></div>
+    <dl class="sum sum--row">
+      <div><dt>{% trans "Bus" %}</dt><dd>{{ b.trip.bus.name }}</dd></div>
+      <div><dt>{% trans "Seats" %}</dt><dd>{{ b.seats|join:", " }}</dd></div>
+      <div><dt>{% trans "Total" %}</dt><dd>{{ b.amount|inr }}</dd></div>
+      <div><dt>{% trans "Status" %}</dt><dd>{{ b.get_status_display }}</dd></div>
+    </dl>
+    {% if b.passengers.all %}
+    <table class="table">
+      <tr><th>{% trans "Seat" %}</th><th>{% trans "Passenger" %}</th><th>{% trans "Age" %}</th><th>{% trans "Nationality" %}</th><th>{% trans "ID to be carried" %}</th></tr>
+      {% for p in b.passengers.all %}<tr><td>{{ p.seat }}</td><td>{{ p.name }}</td><td>{{ p.age }}</td><td>{{ p.get_nationality_display }}</td><td>{{ p.get_id_type_display }}</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+  </article>
+
+  {% for r in refunds %}
+  <p class="note"><b>{% trans "Refund" %} {{ r.amount|inr }}:</b> {{ r.get_status_display }}.
+    {% if r.status == "pending" or r.status == "sent" %}{% trans "Banks usually take 5–7 working days." %}{% endif %}</p>
+  {% endfor %}
+
+  {% if b.status == "confirmed" %}
+  <div class="actions">
+    <a class="btn" href="{% url 'ticket_pdf' b.token %}">{% trans "Download ticket (PDF)" %}</a>
+    <button class="btn btn--ghost" onclick="window.print()">{% trans "Print" %}</button>
+    {% if can_cancel %}<a class="btn btn--ghost" href="{% url 'cancel' b.token %}">{% trans "Cancel booking" %}</a>{% endif %}
+  </div>
+  <div class="note">
+    <b>{% trans "Before you travel" %}</b>
+    <ul>
+      <li>{% trans "Reach the boarding point 60 minutes early." %}</li>
+      <li>{% trans "Carry the original ID named on the ticket for every passenger." %}</li>
+      <li>{% trans "Baggage: 2 pieces, 25 kg in total per passenger. No commercial goods." %}</li>
+      <li>{% trans "Mobile data may stop working after the border. Download the ticket now." %}</li>
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

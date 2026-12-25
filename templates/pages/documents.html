@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block content %}
+<div class="wrap narrow prose">
+  <h1 class="h2">{% trans "Travel documents" %}</h1>
+  <p>{% trans "Every passenger must carry an original identity document. Photocopies and phone photos are not accepted at the border." %}</p>
+  <table class="table">
+    <tr><th>{% trans "Passenger" %}</th><th>{% trans "Carry" %}</th></tr>
+    <tr><td>{% trans "Indian citizen" %}</td><td>{% trans "Passport, or voter ID card" %}</td></tr>
+    <tr><td>{% trans "Nepali citizen" %}</td><td>{% trans "Passport, or citizenship certificate" %}</td></tr>
+    <tr><td>{% trans "Citizen of another country" %}</td><td>{% trans "Passport and the visas needed for both countries" %}</td></tr>
+    <tr><td>{% trans "Child under 18" %}</td><td>{% trans "Birth certificate or school photo ID, travelling with a parent" %}</td></tr>
+  </table>
+  <ul>
+    <li>{% trans "Aadhaar alone may be refused at the border." %}</li>
+    <li>{% trans "Foreign nationals with an Indian e-visa: e-visas are not accepted for entry at every land border post. Check that yours is valid for this route before you pay." %}</li>
+    <li>{% trans "Border rules can change at short notice. If you are unsure, ask us before you book." %}</li>
+    <li>{% trans "Baggage: 2 pieces, 25 kg in total per passenger. No commercial goods." %}</li>
+    <li>{% trans "Nepal time (NPT) is 15 minutes ahead of India time (IST)." %}</li>
+  </ul>
+</div>
+{% endblock %}

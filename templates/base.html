@@ -1,0 +1,58 @@
+{% load i18n static %}{% get_current_language as LANG %}<!doctype html>
+<html lang="{{ LANG }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ SITE_NAME }} – {% trans "India–Nepal bus tickets" %}{% endblock %}</title>
+  <meta name="description" content="{% trans "Book bus seats between India and Nepal. Choose your seat, pay in rupees, travel with a border-ready ticket." %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;700&family=Yatra+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="flags" aria-hidden="true"></div>
+  <header class="top">
+    <a class="brand" href="{% url 'home' %}">{{ SITE_NAME }}</a>
+    <nav class="top__nav">
+      {% if user.is_authenticated %}<a href="{% url 'ops:dashboard' %}">Sales desk</a>{% endif %}
+      <a href="{% if customer_email %}{% url 'my_bookings' %}{% else %}{% url 'login' %}{% endif %}">{% trans "My bookings" %}</a>
+      <a class="hide-sm" href="{% url 'page' 'contact' %}">{% trans "Help" %}</a>
+      <form action="{% url 'set_language' %}" method="post" class="lang">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <select name="language" aria-label="{% trans "Language" %}" onchange="this.form.submit()">
+          {% get_available_languages as LANGS %}
+          {% for code, name in LANGS %}<option value="{{ code }}"{% if code == LANG %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </form>
+    </nav>
+  </header>
+
+  {% if messages %}
+  <div class="msgs" role="status">
+    {% for m in messages %}<p class="msg msg--{{ m.tags }}">{{ m }}</p>{% endfor %}
+  </div>
+  {% endif %}
+
+  <main>{% block content %}{% endblock %}</main>
+
+  <footer class="foot">
+    <div class="foot__in">
+      <div>
+        <strong class="brand brand--small">{{ SITE_NAME }}</strong>
+        <p>{% trans "Scheduled bus service between India and Nepal." %}</p>
+        <p>{{ SUPPORT_PHONE }} · <a href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a></p>
+      </div>
+      <nav class="foot__links">
+        <a href="{% url 'page' 'documents' %}">{% trans "Travel documents" %}</a>
+        <a href="{% url 'page' 'refunds' %}">{% trans "Cancellation and refunds" %}</a>
+        <a href="{% url 'page' 'contact' %}">{% trans "Help and complaints" %}</a>
+        <a href="{% url 'page' 'terms' %}">{% trans "Terms" %}</a>
+        <a href="{% url 'page' 'privacy' %}">{% trans "Privacy" %}</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="{% static 'js/site.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

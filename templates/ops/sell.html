@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load bus %}
+{% block content %}
+<form method="post" class="wrap twocol">
+  {% csrf_token %}
+  <section>
+    {% include "ops/_nav.html" %}
+    <h1 class="h2">{{ trip.route }} <small>{{ trip.bus.name }}</small></h1>
+    {% include "_seatmap.html" %}
+  </section>
+  <aside class="panel">
+    <fieldset>
+      <legend>Boarding point</legend>
+      <select name="boarding" required>
+        {% for s, t in boards %}<option value="{{ s.pk }}">{{ s.stop }} · {{ t|stoptime }}</option>{% endfor %}
+      </select>
+    </fieldset>
+    <fieldset>
+      <legend>Dropping point</legend>
+      <select name="dropping" required>
+        {% for s, t in drops %}<option value="{{ s.pk }}"{% if forloop.last %} selected{% endif %}>{{ s.stop }} · {{ t|stoptime }}</option>{% endfor %}
+      </select>
+    </fieldset>
+    <dl class="sum">
+      <dt>Seats</dt><dd data-chosen>—</dd>
+      <dt>Total</dt><dd><b data-total>₹0</b> <small class="muted" data-total-npr></small></dd>
+    </dl>
+    <button class="btn btn--wide" data-continue>Hold seats</button>
+    <p class="fine">Only journeys that cross the border can be sold.</p>
+  </aside>
+</form>
+{% endblock %}

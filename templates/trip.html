@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load i18n bus %}
+{% block title %}{% trans "Select seats" %} – {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<form method="post" class="wrap twocol">
+  {% csrf_token %}
+  <section>
+    <ol class="steps"><li class="is-on">{% trans "Seats" %}</li><li>{% trans "Passengers" %}</li><li>{% trans "Payment" %}</li></ol>
+    <h1 class="h2">{{ trip.bus.name }}</h1>
+    <p class="muted">{{ j.boards.0.0.stop.city }} → {{ j.drops.0.0.stop.city }} · {{ j.departs|stoptime }}</p>
+    {% include "_seatmap.html" %}
+  </section>
+
+  <aside class="panel">
+    <fieldset>
+      <legend>{% trans "Boarding point" %}</legend>
+      {% for s, t in j.boards %}
+      <label class="pick"><input type="radio" name="boarding" value="{{ s.pk }}" required{% if forloop.first %} checked{% endif %}>
+        <span><b>{{ t|stoptime:"H:i" }}</b> {{ s.stop.name }}<small>{{ t|stopfmt }} · {{ s.stop.city }}</small></span></label>
+      {% endfor %}
+    </fieldset>
+    <fieldset>
+      <legend>{% trans "Dropping point" %}</legend>
+      {% for s, t in j.drops %}
+      <label class="pick"><input type="radio" name="dropping" value="{{ s.pk }}" required{% if forloop.first %} checked{% endif %}>
+        <span><b>{{ t|stoptime:"H:i" }}</b> {{ s.stop.name }}<small>{{ t|stopfmt }} · {{ s.stop.city }}</small></span></label>
+      {% endfor %}
+    </fieldset>
+    <dl class="sum">
+      <dt>{% trans "Seats" %}</dt><dd data-chosen>—</dd>
+      <dt>{% trans "Total" %}</dt><dd><b data-total>₹0</b> <small class="muted" data-total-npr></small></dd>
+    </dl>
+    <button class="btn btn--wide" data-continue>{% trans "Continue" %}</button>
+    <p class="fine">{% blocktrans %}You can choose up to {{ max_seats }} seats. Prices include taxes.{% endblocktrans %}</p>
+  </aside>
+</form>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load bus %}
+{% block content %}
+<div class="wrap narrow">
+  {% include "ops/_nav.html" %}
+  <div class="results__head">
+    <h1 class="h2">Daily money check <small>{{ day|date:"D j M Y" }}</small></h1>
+    <form class="chips"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}"><button class="chip">Go</button></form>
+  </div>
+
+  {% if orphans or stuck %}
+  <div class="banner banner--bad"><h2 class="h3">Needs attention</h2>
+    {% for p in orphans %}<p>Payment of {{ p.amount|inr }} for PNR {{ p.booking.ref }} has no ticket and no refund.</p>{% endfor %}
+    {% for r in stuck %}<p>Refund of {{ r.amount|inr }} for PNR {{ r.payment.booking.ref }} is {{ r.get_status_display }} ({{ r.attempts }} tries).</p>{% endfor %}
+  </div>
+  {% else %}
+  <div class="banner banner--ok"><p>Every payment matches a ticket or a refund.</p></div>
+  {% endif %}
+
+  <h2 class="h3">Money received</h2>
+  <table class="table">
+    <tr><th>How</th><th class="num">Payments</th><th class="num">Amount</th></tr>
+    {% for m in by_method %}<tr><td>{{ m.method }}</td><td class="num">{{ m.n }}</td><td class="num">{{ m.total|inr }}</td></tr>{% endfor %}
+    <tr class="table__total"><td colspan="2">Total</td><td class="num">{{ paid_total|inr }}</td></tr>
+  </table>
+  <p class="fine">Compare the razorpay line with the Razorpay dashboard for the same day.</p>
+
+  <h2 class="h3">Refunds started <small>{{ refund_total|inr }}</small></h2>
+  <table class="table">
+    <tr><th>PNR</th><th>Reason</th><th>Status</th><th class="num">Amount</th></tr>
+    {% for r in refunds %}<tr><td>{{ r.payment.booking.ref }}</td><td>{{ r.reason }}</td><td>{{ r.get_status_display }}</td><td class="num">{{ r.amount|inr }}</td></tr>
+    {% empty %}<tr><td colspan="4">None.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

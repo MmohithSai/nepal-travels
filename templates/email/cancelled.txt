@@ -1,0 +1,9 @@
+{% load i18n %}{% blocktrans with ref=b.ref %}Booking {{ ref }} cancelled{% endblocktrans %}
+{% blocktrans with ref=b.ref %}Your booking {{ ref }} has been cancelled.{% endblocktrans %}
+
+{% trans "Refund" %}: INR {{ b.refund_amount }}
+{% trans "Online payments are refunded to the original payment method. Banks usually take 5–7 working days." %}
+
+{{ url }}
+
+{{ site_name }}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block content %}
+<div class="wrap tiny">
+  <h1 class="h2">{% trans "Enter your code" %}</h1>
+  <p>{% blocktrans %}We sent a 6-digit code to {{ email }}.{% endblocktrans %}</p>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    <div class="formgrid formgrid--one"><div>
+      <label for="code">{% trans "Code" %}</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus class="code">
+    </div></div>
+    <button class="btn btn--wide">{% trans "Show my bookings" %}</button>
+  </form>
+  <p class="fine"><a href="{% url 'login' %}">{% trans "Use a different email or send a new code" %}</a></p>
+</div>
+{% endblock %}

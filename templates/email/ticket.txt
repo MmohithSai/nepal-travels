@@ -1,0 +1,15 @@
+{% load i18n bus %}{% blocktrans with ref=b.ref from=b.boarding.stop.city to=b.dropping.stop.city %}Your ticket {{ ref }}: {{ from }} to {{ to }}{% endblocktrans %}
+{% trans "Your booking is confirmed. Your ticket is attached." %}
+
+PNR: {{ b.ref }}
+{% trans "Boarding point" %}: {{ b.boarding.stop }} – {{ b.boards_at|stoptime }}
+{% trans "Dropping point" %}: {{ b.dropping.stop }} – {{ b.drops_at|stoptime }}
+{% trans "Seats" %}: {{ b.seats|join:", " }}
+{% trans "Total" %}: INR {{ b.amount }}
+
+{% trans "Reach the boarding point 60 minutes early." %}
+{% trans "Carry the original ID named on the ticket for every passenger." %}
+
+{% trans "View or cancel your booking:" %} {{ url }}
+
+{{ site_name }}

@@ -1,0 +1,16 @@
+{% load i18n bus %}
+<aside class="panel ticket">
+  <p class="ticket__pnr">PNR <b>{{ b.ref }}</b></p>
+  <div class="ticket__leg">
+    <div><small>{% trans "Boarding point" %}</small><b>{{ b.boarding.stop.city }}</b><span>{{ b.boarding.stop.name }}</span><span>{{ b.boards_at|stoptime }}</span></div>
+    <div><small>{% trans "Dropping point" %}</small><b>{{ b.dropping.stop.city }}</b><span>{{ b.dropping.stop.name }}</span><span>{{ b.drops_at|stoptime }}</span></div>
+  </div>
+  <dl class="sum">
+    <dt>{% trans "Bus" %}</dt><dd>{{ b.trip.bus.name }}</dd>
+    <dt>{% trans "Seats" %}</dt><dd>{{ b.seats|join:", " }}</dd>
+    <dt>{% trans "Total" %}</dt><dd><b>{{ b.amount|inr }}</b> <small class="muted">≈ {{ b.amount|npr }}</small></dd>
+  </dl>
+  {% if b.hold_live %}
+  <p class="hold">{% trans "Seats held for" %} <b data-countdown="{{ b.hold_expires_at.isoformat }}">…</b></p>
+  {% endif %}
+</aside>

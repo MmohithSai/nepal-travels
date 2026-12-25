@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n bus %}
+{% block content %}
+<div class="wrap narrow">
+  <h1 class="h2">{% trans "Cancel booking" %} {{ b.ref }}</h1>
+  <p>{{ b.boarding.stop.city }} → {{ b.dropping.stop.city }} · {{ b.boards_at|stoptime }} · {% trans "Seats" %} {{ b.seats|join:", " }}</p>
+  <dl class="sum">
+    <dt>{% trans "You paid" %}</dt><dd>{{ b.amount|inr }}</dd>
+    <dt>{% trans "Refund" %} ({{ percent }}%)</dt><dd><b>{{ refund|inr }}</b></dd>
+  </dl>
+  <p class="note">{% trans "All seats on this booking will be cancelled. This cannot be undone. Online payments are refunded to the original payment method." %}</p>
+  <form method="post" class="actions">
+    {% csrf_token %}
+    <button class="btn btn--danger">{% trans "Yes, cancel my booking" %}</button>
+    <a class="btn btn--ghost" href="{% url 'booking' b.token %}">{% trans "Keep my booking" %}</a>
+  </form>
+</div>
+{% endblock %}
