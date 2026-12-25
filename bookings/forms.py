@@ -7,6 +7,14 @@ from django.utils.translation import gettext_lazy as _
 from .models import Passenger
 
 
+def canonical_email(value):
+    """Lower-case ASCII only, so two different addresses can never compare as equal
+    (database case-insensitive matching folds some Unicode letters onto ASCII ones)."""
+    if not value.isascii():
+        raise forms.ValidationError(_("Please use an email address with English letters only."))
+    return value.lower()
+
+
 class PassengerForm(forms.Form):
     name = forms.CharField(
         label=_("Full name"),
@@ -17,7 +25,13 @@ class PassengerForm(forms.Form):
     gender = forms.ChoiceField(label=_("Gender"), choices=Passenger.GENDERS)
     nationality = forms.ChoiceField(label=_("Nationality"), choices=Passenger.NATIONALITIES)
     id_type = forms.ChoiceField(label=_("ID to be carried"), choices=Passenger.ID_TYPES)
-    id_number = forms.CharField(label=_("ID number"), max_length=30, required=False)
+    id_number = forms.CharField(
+        label=_("ID number"),
+        max_length=30,
+        required=False,
+        # Letters and digits first: the manifest is opened in spreadsheets, where a cell starting = + - @ is a formula.
+        validators=[RegexValidator(r"^[A-Za-z0-9][A-Za-z0-9/ -]*$", _("Use only letters, numbers, spaces, / and -."))],
+    )
 
     def clean(self):
         d = super().clean()
@@ -40,6 +54,9 @@ class ContactForm(forms.Form):
     def __init__(self, *args, email_required=True, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["email"].required = email_required
+
+    def clean_email(self):
+        return canonical_email(self.cleaned_data["email"])
 
     def clean_phone(self):
         phone = re.sub(r"[\s()-]", "", self.cleaned_data["phone"])

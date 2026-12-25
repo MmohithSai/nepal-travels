@@ -139,6 +139,10 @@ def confirm_booking(booking_id):
 
 def start_payment(booking):
     """Create (or reuse) the Razorpay order for a booking."""
+    if booking.channel != Booking.WEB:
+        # Counter and agent sales are paid in person. Letting them pay online too would allow
+        # a card refund plus an agent-account credit for the same cancellation.
+        raise BookingError(_("This booking cannot be paid online."))
     payment = booking.payments.filter(method=Payment.RAZORPAY, status=Payment.CREATED).first()
     if not payment:
         extend_hold(booking)  # once per booking, so a refresh cannot hold seats for ever
@@ -210,7 +214,7 @@ def cancel_booking(booking_id, *, full_refund=False):
             Refund.objects.create(
                 payment=payment, amount=refund, reason="Cancellation", status=Refund.PENDING if online else Refund.MANUAL
             )
-            if b.agent_id:
+            if b.agent_id and payment.method == Payment.AGENT_CREDIT:  # only reverse what the sale debited
                 share = (refund * (b.amount - b.commission) / b.amount).quantize(CENT)
                 AgentLedger.objects.create(agent_id=b.agent_id, amount=-share, booking=b, note="Cancellation")
         Outbox.objects.create(kind=Outbox.CANCELLED, booking=b)

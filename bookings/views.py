@@ -226,7 +226,7 @@ def passenger_forms(request, booking, email_required=True):
 
 def passengers(request, token):
     booking = get_booking(token)
-    if not booking.hold_live:
+    if booking.channel != Booking.WEB or not booking.hold_live:
         return redirect("booking", token)
     forms, contact, valid = passenger_forms(request, booking)
     if valid:
@@ -237,7 +237,7 @@ def passengers(request, token):
 
 def pay(request, token):
     booking = get_booking(token)
-    if not booking.hold_live:
+    if booking.channel != Booking.WEB or not booking.hold_live:
         return redirect("booking", token)
     if not booking.passengers.exists():
         return redirect("passengers", token)

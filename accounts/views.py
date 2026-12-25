@@ -7,10 +7,12 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.db.models import F
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from bookings.forms import canonical_email
 from bookings.models import Booking
 from bookings.views import client_ip
 
@@ -26,12 +28,15 @@ def _hash(email, code):
 class EmailForm(forms.Form):
     email = forms.EmailField()
 
+    def clean_email(self):
+        return canonical_email(self.cleaned_data["email"])
+
 
 def login(request):
     """Step 1: ask for an email and send a 6-digit code."""
     form = EmailForm(request.POST or None)
     if form.is_valid():
-        email, ip = form.cleaned_data["email"].lower(), client_ip(request)
+        email, ip = form.cleaned_data["email"], client_ip(request)
         recent = LoginCode.objects.filter(created_at__gt=timezone.now() - timedelta(hours=1))
         if recent.filter(email=email).count() >= CODES_PER_EMAIL_HOUR or recent.filter(ip=ip).count() >= CODES_PER_IP_HOUR:
             messages.error(request, _("Too many codes requested. Please try again in an hour."))
@@ -59,18 +64,18 @@ def verify(request):
         row = LoginCode.objects.filter(
             email=email, used=False, created_at__gt=timezone.now() - timedelta(minutes=CODE_MINUTES)
         ).order_by("-created_at").first()
-        if not row or row.attempts >= MAX_ATTEMPTS:
+        spent = row and LoginCode.objects.filter(pk=row.pk, used=False, attempts__lt=MAX_ATTEMPTS).update(
+            attempts=F("attempts") + 1
+        )
+        if not spent:
             messages.error(request, _("That code has expired. Please request a new one."))
             return redirect("login")
-        if constant_time_compare(row.code_hash, _hash(email, request.POST.get("code", "").strip())):
-            row.used = True
-            row.save(update_fields=["used"])
+        right = constant_time_compare(row.code_hash, _hash(email, request.POST.get("code", "").strip()))
+        if right and LoginCode.objects.filter(pk=row.pk, used=False).update(used=True):
             request.session.cycle_key()
             request.session["email"] = email
             del request.session["login_email"]
             return redirect("my_bookings")
-        row.attempts += 1
-        row.save(update_fields=["attempts"])
         messages.error(request, _("That code is not right. Please check and try again."))
     return render(request, "verify.html", {"email": email})
 
@@ -80,7 +85,7 @@ def my_bookings(request):
     if not email:
         return redirect("login")
     bookings = (
-        Booking.objects.filter(email__iexact=email)
+        Booking.objects.filter(email=email)  # exact: both sides are stored in canonical form
         .exclude(status=Booking.EXPIRED)
         .select_related("trip", "boarding__stop", "dropping__stop")
         .prefetch_related("claims")

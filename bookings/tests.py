@@ -199,6 +199,50 @@ class OfflineSaleTest(TestCase):
         self.assertEqual(hold(self.trip, ["1"], channel=Booking.AGENT, agent=self.agent).seats, ["1"])
 
 
+class SecurityTest(TestCase):
+    def setUp(self):
+        self.trip = make_trip()
+
+    def test_agent_booking_cannot_be_paid_online_or_double_refunded(self):
+        user = get_user_model().objects.create_user("a2", password="x")
+        agent = Agent.objects.create(user=user, name="A", commission_percent=5, credit_limit=50000)
+        b = hold(self.trip, ["1"], channel=Booking.AGENT, agent=agent)
+        with self.assertRaises(services.BookingError):
+            services.start_payment(b)
+        self.assertRedirects(self.client.get(f"/b/{b.token}/pay/"), f"/b/{b.token}/")
+        self.assertRedirects(self.client.get(f"/b/{b.token}/passengers/"), f"/b/{b.token}/")
+        # Even if an online payment existed on an agent's booking, cancelling must not credit the agent.
+        CancellationRule.objects.create(hours_before=1, refund_percent=100)
+        pay_online(b)
+        services.cancel_booking(b.pk)
+        self.assertEqual(agent.balance(), 0)
+
+    def test_login_code_attempt_limit_and_ascii_only_email(self):
+        from unittest import mock
+
+        self.client.post("/login/", {"email": "adm\u0131n@example.com"})  # dotless i
+        self.assertEqual(mail.outbox, [])
+        with mock.patch("accounts.views.secrets.randbelow", return_value=123456):
+            self.client.post("/login/", {"email": "Asha@Example.com"})
+        for _ in range(5):
+            self.client.post("/login/verify/", {"code": "000000"})
+        self.client.post("/login/verify/", {"code": "123456"})  # right code, but the attempts are used up
+        self.assertNotIn("email", self.client.session)
+        with mock.patch("accounts.views.secrets.randbelow", return_value=123456):
+            self.client.post("/login/", {"email": "Asha@Example.com"})
+        self.client.post("/login/verify/", {"code": "123456"})
+        self.assertEqual(self.client.session["email"], "asha@example.com")
+
+    def test_manifest_cells_cannot_be_formulas(self):
+        from bookings.forms import PassengerForm
+        from ops.views import _cell
+
+        data = {"name": "Ravi Kumar", "age": 30, "gender": "M", "nationality": "IN", "id_type": "passport", "id_number": "=1+1"}
+        self.assertIn("id_number", PassengerForm(data).errors)
+        self.assertEqual(_cell("+919800000000"), "'+919800000000")
+        self.assertEqual(_cell("Z1234567"), "Z1234567")
+
+
 class OpsFlowTest(TestCase):
     @override_settings(DEBUG=True)
     def test_counter_sale_and_manifest(self):

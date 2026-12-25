@@ -56,6 +56,12 @@ def ops_user(staff_only=False):
     return decorator
 
 
+def _cell(value):
+    """Stop spreadsheets treating a CSV cell as a formula."""
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
 def _day(request):
     try:
         return date.fromisoformat(request.GET.get("date", ""))
@@ -150,10 +156,9 @@ def manifest(request, pk):
         w.writerow(["Seat", "Name", "Age", "Gender", "Nationality", "ID type", "ID number", "Boarding", "Dropping", "Phone", "PNR", "Bags"])
         for p in people:
             b = p.booking
-            w.writerow(
-                [p.seat, p.name, p.age, p.get_gender_display(), p.get_nationality_display(), p.get_id_type_display(),
-                 p.id_number, b.boarding.stop, b.dropping.stop, b.phone, b.ref, ""]
-            )
+            row = [p.seat, p.name, p.age, p.get_gender_display(), p.get_nationality_display(), p.get_id_type_display(),
+                   p.id_number, b.boarding.stop, b.dropping.stop, b.phone, b.ref, ""]
+            w.writerow([_cell(v) for v in row])
         return response
     by_nat = people.values("nationality").annotate(n=Count("id"))
     return render(request, "ops/manifest.html", {"trip": trip, "people": people, "by_nat": by_nat})
