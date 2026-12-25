@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 
 from .models import Booking, CancellationRule, GatewayEvent, Outbox, Passenger, Payment, Refund, SeatClaim
 
@@ -25,6 +25,17 @@ class BookingAdmin(admin.ModelAdmin):
     date_hierarchy = "created_at"
     inlines = [PassengerInline, PaymentInline]
     readonly_fields = [f.name for f in Booking._meta.fields if f.name not in ("email", "phone")]
+    actions = ["cancel_full_refund"]
+
+    @admin.action(description="Cancel with a FULL refund (our fault, or test bookings)", permissions=["change"])
+    def cancel_full_refund(self, request, queryset):
+        from .services import cancel_booking
+
+        done = 0
+        for b in queryset.filter(status=Booking.CONFIRMED):
+            cancel_booking(b.pk, full_refund=True)
+            done += 1
+        messages.success(request, f"{done} bookings cancelled and refunded in full.")
 
     def has_add_permission(self, request):
         return False

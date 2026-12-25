@@ -1,4 +1,5 @@
 import hashlib
+import ipaddress
 import json
 from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
@@ -31,8 +32,12 @@ def site(request):
 
 
 def client_ip(request):
-    raw = request.META.get(settings.CLIENT_IP_HEADER) or request.META.get("REMOTE_ADDR") or ""
-    return raw.split(",")[0].strip() or None
+    for raw in (request.META.get(settings.CLIENT_IP_HEADER, "").split(",")[0], request.META.get("REMOTE_ADDR", "")):
+        try:
+            return str(ipaddress.ip_address(raw.strip()))
+        except ValueError:
+            continue
+    return None
 
 
 def cities():
@@ -311,9 +316,24 @@ def ticket_pdf(request, token):
     return response
 
 
+def may_cancel(request, booking):
+    """The link or QR code on a ticket is seen by crew and fellow travellers, so it is not enough to cancel.
+    Needs the booking's email (proved by a login code), a staff login, or the agent who sold it."""
+    user = request.user
+    if user.is_authenticated and (user.is_staff or (booking.agent_id and booking.agent.user_id == user.id)):
+        return True
+    return bool(booking.email) and request.session.get("email") == booking.email
+
+
 def cancel(request, token):
     booking = get_booking(token)
     if booking.status != Booking.CONFIRMED:
+        return redirect("booking", token)
+    if not may_cancel(request, booking):
+        if booking.email:
+            messages.info(request, _("To cancel, first log in with the email used for this booking."))
+            return redirect("login")
+        messages.info(request, _("Tickets bought at a counter or from an agent are refunded where you bought them."))
         return redirect("booking", token)
     if request.method == "POST":
         try:
@@ -340,12 +360,9 @@ def razorpay_webhook(request):
     with transaction.atomic():  # a failure here rolls back the event row, so Razorpay's retry is processed
         GatewayEvent.objects.create(event_id=event_id, kind=event)
         payload = data.get("payload", {})
-        if event in ("payment.captured", "order.paid"):
-            p = payload["payment"]["entity"]
-            services.record_payment(p["order_id"], p["id"])
-        elif event == "payment.authorized":
-            order_id = payload["payment"]["entity"]["order_id"]
-            payment_id = gateway.captured_payment(order_id)
+        if event in ("payment.captured", "order.paid", "payment.authorized"):
+            order_id = payload["payment"]["entity"].get("order_id")
+            payment_id = order_id and gateway.captured_payment(order_id)
             if payment_id:
                 services.record_payment(order_id, payment_id)
         elif event in ("refund.processed", "refund.failed"):

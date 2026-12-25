@@ -47,7 +47,9 @@ SITE_URL=https://YOURDOMAIN
 ALLOWED_HOSTS=YOURDOMAIN
 SITE_NAME=Your Company Name
 DATABASE_URL=         # the connection string from step 1
-RAZORPAY_KEY_ID=      RAZORPAY_KEY_SECRET=      RAZORPAY_WEBHOOK_SECRET=
+RAZORPAY_KEY_ID=      RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=   # run the same python3 command again; never a word you made up
+ALLOW_TEST_PAYMENTS=1      # only while you still use Razorpay TEST keys (step 7); delete it after
 EMAIL_HOST=           EMAIL_HOST_USER=          EMAIL_HOST_PASSWORD=
 DEFAULT_FROM_EMAIL=tickets@YOURDOMAIN
 SUPPORT_EMAIL=        SUPPORT_PHONE=
@@ -70,8 +72,11 @@ docker compose -f deploy/compose.prod.yaml exec web python manage.py totp YOUR_U
 ```
 
 The second command prints a key. Add it to Google Authenticator or Authy. The back office at `/admin/` asks for
-that app's 6-digit code at every login. Run `totp` again for each counter clerk you create (staff cannot use the
-sales desk without it). Agents may log in with a password alone.
+that app's 6-digit code at every login. Run `totp` again for every counter clerk and every agent you create:
+nobody can use the sales desk without it. Five wrong passwords lock a username for 15 minutes.
+
+Give clerks only the permissions they need (Admin → Users). Keep **Refunds, Payments and Seat claims** for the
+owner: a refund row added there is paid out automatically.
 
 ## 6. Enter your real data
 
@@ -84,15 +89,21 @@ The site refuses to sell a ticket that stays inside one country in any case.
 
 ## 7. Razorpay
 
-1. Razorpay dashboard → **Settings → Webhooks → Add**: URL `https://YOURDOMAIN/webhooks/razorpay/`, a secret of your
-   choice (put the same value in `RAZORPAY_WEBHOOK_SECRET`), events **payment.captured, payment.authorized,
+1. Razorpay dashboard → **Settings → Webhooks → Add**: URL `https://YOURDOMAIN/webhooks/razorpay/`, the secret you
+   generated for `RAZORPAY_WEBHOOK_SECRET`, events **payment.captured, payment.authorized,
    order.paid, refund.processed, refund.failed**.
 2. **Settings → Payment capture**: automatic.
 3. With **test** keys still in place, book a seat with a Razorpay test card, download the ticket, cancel it, and see
-   the refund appear in the Razorpay test dashboard.
+   the refund appear in the Razorpay test dashboard. Watch that the Razorpay payment window opens and completes:
+   the site's security header limits which outside addresses may load, and this is the first time it meets the
+   real checkout. **Do not announce the site yet.** While test keys are in, anyone who finds it can book real
+   seats with a test card.
 4. Ask Razorpay in writing whether Visa/Mastercard cards issued in Nepal and charged in INR are accepted, and at
    which rate. Then try a real card from two Nepali banks.
-5. Swap in the live keys and restart: `docker compose -f deploy/compose.prod.yaml up -d`.
+5. **Before** swapping keys, clear out every test booking: Admin → Bookings → tick them → **Cancel with a FULL
+   refund**. (After the swap, test payments can no longer be refunded.)
+6. Put in the live keys, delete the `ALLOW_TEST_PAYMENTS` line, and restart:
+   `docker compose -f deploy/compose.prod.yaml up -d`. The site refuses to start with test keys once that line is gone.
 
 ## 8. Before the first real customer
 
@@ -118,6 +129,8 @@ Move the domain's DNS to Cloudflare with the proxy on and SSL mode **Full (stric
 | See what is happening | `docker compose -f deploy/compose.prod.yaml logs -f web worker` |
 | Daily money check | `/ops/report/`, compared with the Razorpay dashboard |
 | Agent pays you | Admin → Agent ledgers → Add, with a **negative** amount |
+| Customer cancels a counter ticket | `/ops/report/` → **Cash refunds to hand back** → pay the cash → **Mark as paid** |
+| Cancel a booking for a customer | Admin → Bookings → tick it → **Cancel with a FULL refund**; or the customer cancels from My bookings |
 | Give an agent a quota | Admin → Seat claims → Add: trip, seat, status Held, "blocked for" the agent, "expires at" = release time |
 | Cancel a departure | Admin → Trips → tick it → **Cancel trip and refund every booking in full** |
 | Security updates | Monthly: rebuild with `--build --pull`. Urgent Django fixes within days |

@@ -16,6 +16,7 @@ docker compose exec web python manage.py seed
 - Sales desk (counter and agents): http://localhost:8000/ops/
 - Back office: http://localhost:8000/admin/
 - Logins `admin`, `counter1`, `agent1`; the password is `DEV_PASSWORD` in `.env`
+  (five wrong passwords lock a username for 15 minutes)
 - Emails (tickets, login codes) are printed in `docker compose logs worker web`
 
 With no Razorpay keys in `.env`, the payment page shows a "simulate payment" button. Add your **test** keys

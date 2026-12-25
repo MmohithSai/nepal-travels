@@ -31,7 +31,9 @@ class SeatUnavailable(BookingError):
 def taken_seats(trip, agent=None):
     """Seats that cannot be chosen right now. An agent's own quota seats are free to that agent."""
     q = SeatClaim.objects.filter(trip=trip).filter(
-        Q(status=SeatClaim.CONFIRMED) | Q(status=SeatClaim.HELD, expires_at__gt=timezone.now())
+        Q(status=SeatClaim.CONFIRMED)
+        | Q(status=SeatClaim.HELD, expires_at__gt=timezone.now())
+        | Q(status=SeatClaim.HELD, expires_at__isnull=True)  # a staff block with no release time
     )
     if agent:
         q = q.exclude(booking__isnull=True, blocked_for=agent)
@@ -61,9 +63,20 @@ def hold_seats(trip, seats, boarding, dropping, *, channel=Booking.WEB, agent=No
     close = timedelta(minutes=settings.WEB_SALES_CLOSE_MINUTES if channel == Booking.WEB else 0)
     if trip.time_at(boarding) - close <= now:
         raise BookingError(_("Booking for this trip has closed."))
-    if channel == Booking.WEB and ip and Booking.objects.filter(
-        created_ip=ip, status=Booking.PENDING, hold_expires_at__gt=now
-    ).count() >= settings.MAX_PENDING_PER_IP:
+    fares = [trip.fare_for(layout[s]) for s in seats]
+    if min(fares) <= 0:
+        raise BookingError(_("This trip is not on sale."))  # a fare was left at zero in the back office
+
+    # Unpaid seats one visitor (by address) or one agent may sit on at once, so nobody can
+    # empty a bus without paying. Counter staff are trusted and not limited.
+    # ponytail: an address can be shared by many phones on one mobile network; if real customers
+    # hit this, raise MAX_HELD_SEATS and add a bot check (e.g. Cloudflare Turnstile) on this step.
+    unpaid = SeatClaim.objects.filter(status=SeatClaim.HELD, expires_at__gt=now, booking__status=Booking.PENDING)
+    mine = unpaid.filter(booking__agent=agent) if agent else unpaid.filter(booking__created_ip=ip) if channel == Booking.WEB and ip else None
+    if mine is not None and (
+        mine.count() + len(seats) > settings.MAX_HELD_SEATS
+        or mine.filter(trip=trip).count() + len(seats) > settings.MAX_SEATS_PER_BOOKING
+    ):
         raise BookingError(_("Too many unfinished bookings. Please complete or wait for one to expire."))
 
     expires = now + timedelta(minutes=settings.HOLD_MINUTES)
@@ -83,7 +96,7 @@ def hold_seats(trip, seats, boarding, dropping, *, channel=Booking.WEB, agent=No
                 created_ip=ip,
                 language=language,
                 email=email,
-                amount=sum(trip.fare_for(layout[s]) for s in seats),
+                amount=sum(fares),
                 hold_expires_at=expires,
             )
             for s in seats:
@@ -116,6 +129,15 @@ def confirm_booking(booking_id):
         if b.status == Booking.CANCELLED:
             return False
         now = timezone.now()
+
+        def give_up():
+            b.claims.filter(status=SeatClaim.HELD).update(status=SeatClaim.RELEASED)
+            b.status = Booking.EXPIRED
+            b.save(update_fields=["status"])
+            return False
+
+        if b.trip.status != Trip.SCHEDULED or b.boards_at <= now:
+            return give_up()  # trip cancelled or bus gone while the payment was in flight
         try:
             with transaction.atomic():
                 for claim in b.claims.order_by("seat"):
@@ -127,10 +149,7 @@ def confirm_booking(booking_id):
                     claim.status, claim.expires_at = SeatClaim.CONFIRMED, None
                     claim.save(update_fields=["status", "expires_at"])
         except IntegrityError:
-            b.claims.filter(status=SeatClaim.HELD).update(status=SeatClaim.RELEASED)
-            b.status = Booking.EXPIRED
-            b.save(update_fields=["status"])
-            return False
+            return give_up()
         b.status, b.confirmed_at = Booking.CONFIRMED, now
         b.save(update_fields=["status", "confirmed_at"])
         Outbox.objects.create(kind=Outbox.TICKET, booking=b)
@@ -173,6 +192,8 @@ def record_payment(order_id, payment_id):
 def confirm_offline(booking, method, user):
     """Counter (cash / UPI) or agent sale: payment is taken in person, so confirm at once."""
     with transaction.atomic():
+        if Booking.objects.select_for_update().get(pk=booking.pk).status != Booking.PENDING:
+            raise BookingError("This booking was already processed.")
         commission = Decimal("0")
         agent = None
         if booking.agent_id:

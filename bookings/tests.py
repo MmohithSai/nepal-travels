@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import threading
+from unittest import mock
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -166,8 +167,14 @@ class PaymentTest(TestCase):
             "/webhooks/razorpay/", body, content_type="application/json", HTTP_X_RAZORPAY_SIGNATURE=s, HTTP_X_RAZORPAY_EVENT_ID="evt_1"
         )
         self.assertEqual(post("bad").status_code, 403)
-        self.assertEqual(post(sig).status_code, 200)
-        self.assertEqual(post(sig).content, b"duplicate")
+        with mock.patch("bookings.gateway.captured_payment", return_value=None):
+            post(sig)  # signed, but Razorpay says the order is unpaid: nothing is confirmed
+        b.refresh_from_db()
+        self.assertEqual(b.status, Booking.PENDING)
+        GatewayEvent.objects.all().delete()
+        with mock.patch("bookings.gateway.captured_payment", return_value="pay_X"):
+            self.assertEqual(post(sig).status_code, 200)
+            self.assertEqual(post(sig).content, b"duplicate")
         b.refresh_from_db()
         self.assertEqual(b.status, Booking.CONFIRMED)
         self.assertEqual(GatewayEvent.objects.count(), 1)
@@ -241,6 +248,137 @@ class SecurityTest(TestCase):
         self.assertIn("id_number", PassengerForm(data).errors)
         self.assertEqual(_cell("+919800000000"), "'+919800000000")
         self.assertEqual(_cell("Z1234567"), "Z1234567")
+
+
+class HardeningTest(TestCase):
+    """One check for each weakness found in the security review."""
+
+    def setUp(self):
+        self.trip = make_trip()
+
+    def test_one_visitor_cannot_hold_a_whole_bus(self):
+        hold(self.trip, ["1", "2", "3", "4", "5", "6"], ip="203.0.113.9")
+        with self.assertRaisesMessage(services.BookingError, "unfinished"):
+            hold(self.trip, ["7"], ip="203.0.113.9")
+        self.assertEqual(hold(self.trip, ["7"], ip="203.0.113.10").seats, ["7"])  # someone else still can
+
+    def test_agent_cannot_hold_a_whole_bus(self):
+        user = get_user_model().objects.create_user("a3", password="x")
+        agent = Agent.objects.create(user=user, name="A", credit_limit=99999)
+        hold(self.trip, ["1", "2", "3", "4", "5", "6"], channel=Booking.AGENT, agent=agent)
+        with self.assertRaises(services.BookingError):
+            hold(self.trip, ["7"], channel=Booking.AGENT, agent=agent)
+
+    def test_payment_for_cancelled_trip_is_refunded_not_ticketed(self):
+        b = hold(self.trip, ["1"])
+        Trip.objects.filter(pk=self.trip.pk).update(status=Trip.CANCELLED)
+        payment = pay_online(b)
+        self.assertEqual(b.status, Booking.EXPIRED)
+        self.assertEqual(Refund.objects.get(payment=payment).amount, b.amount)
+
+    def test_payment_after_departure_is_refunded_not_ticketed(self):
+        b = hold(self.trip, ["1"])
+        Trip.objects.filter(pk=self.trip.pk).update(departs_at=timezone.now() - timedelta(hours=1))
+        pay_online(b)
+        self.assertEqual(b.status, Booking.EXPIRED)
+        self.assertEqual(Refund.objects.count(), 1)
+
+    def test_ticket_link_alone_cannot_cancel(self):
+        b = hold(self.trip, ["1"], email="owner@example.com")
+        pay_online(b)
+        self.assertRedirects(self.client.post(f"/b/{b.token}/cancel/"), "/login/")
+        b.refresh_from_db()
+        self.assertEqual(b.status, Booking.CONFIRMED)
+        session = self.client.session
+        session["email"] = "owner@example.com"
+        session.save()
+        self.client.post(f"/b/{b.token}/cancel/")
+        b.refresh_from_db()
+        self.assertEqual(b.status, Booking.CANCELLED)
+
+    @override_settings(DEBUG=True)
+    def test_five_wrong_passwords_lock_the_username(self):
+        get_user_model().objects.create_user("clerk2", password="correct-horse-battery", is_staff=True)
+        for _ in range(5):
+            self.client.post("/ops/login/", {"username": "clerk2", "password": "wrong"})
+        r = self.client.post("/ops/login/", {"username": "clerk2", "password": "correct-horse-battery"})
+        self.assertContains(r, "Too many wrong passwords")
+        self.assertFalse(self.client.login(username="clerk2", password="correct-horse-battery"))  # back office too
+
+    def test_agents_need_the_authenticator_code_in_production(self):
+        user = get_user_model().objects.create_user("a4", password="correct-horse-battery")
+        Agent.objects.create(user=user, name="A")
+        r = self.client.post("/ops/login/", {"username": "a4", "password": "correct-horse-battery"})  # DEBUG is off in tests
+        self.assertEqual(r.status_code, 200)  # not logged in: no code given
+        self.client.force_login(user)
+        self.assertEqual(self.client.get("/ops/").status_code, 403)  # a password-only session is not enough
+
+    def test_weak_passwords_are_refused(self):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError
+
+        for weak in ("1", "password", "12345678"):
+            with self.assertRaises(ValidationError):
+                validate_password(weak)
+
+    def test_zero_fare_cannot_be_sold_or_saved(self):
+        from django.core.exceptions import ValidationError
+
+        Trip.objects.filter(pk=self.trip.pk).update(fare_seater=0)
+        self.trip.refresh_from_db()
+        with self.assertRaisesMessage(services.BookingError, "not on sale"):
+            hold(self.trip, ["1"])
+        with self.assertRaises(ValidationError):
+            self.trip.full_clean()
+
+    def test_counter_double_click_takes_one_payment(self):
+        user = get_user_model().objects.create_user("clerk3", password="x", is_staff=True)
+        b = hold(self.trip, ["1"], channel=Booking.COUNTER, user=user)
+        services.confirm_offline(b, Payment.CASH, user)
+        with self.assertRaises(services.BookingError):
+            services.confirm_offline(b, Payment.CASH, user)
+        self.assertEqual(b.payments.count(), 1)
+
+    def test_cash_refund_can_be_marked_paid_once(self):
+        user = get_user_model().objects.create_user("clerk4", password="x", is_staff=True)
+        CancellationRule.objects.create(hours_before=1, refund_percent=100)
+        b = hold(self.trip, ["1"], channel=Booking.COUNTER, user=user)
+        services.confirm_offline(b, Payment.CASH, user)
+        services.cancel_booking(b.pk)
+        refund = Refund.objects.get()
+        self.assertEqual(refund.status, Refund.MANUAL)
+        with override_settings(DEBUG=True):
+            self.client.force_login(user)
+            self.assertEqual(self.client.post(f"/ops/refund/{refund.pk}/paid/").status_code, 302)
+            self.assertEqual(self.client.post(f"/ops/refund/{refund.pk}/paid/").status_code, 404)
+        refund.refresh_from_db()
+        self.assertEqual(refund.status, Refund.DONE)
+
+    def test_visitor_address_must_be_a_real_address(self):
+        from django.test import RequestFactory
+
+        from bookings.views import client_ip
+
+        with override_settings(CLIENT_IP_HEADER="HTTP_X_FORWARDED_FOR"):
+            rf = RequestFactory()
+            self.assertEqual(client_ip(rf.get("/", HTTP_X_FORWARDED_FOR="198.51.100.7, 10.0.0.1")), "198.51.100.7")
+            self.assertEqual(client_ip(rf.get("/", HTTP_X_FORWARDED_FOR="not-an-address")), "127.0.0.1")
+
+    def test_block_without_release_time_shows_as_taken(self):
+        SeatClaim.objects.create(trip=self.trip, seat="1")
+        self.assertEqual(services.taken_seats(self.trip), {"1"})
+
+    def test_login_code_tries_are_capped_per_day(self):
+        from accounts.models import LoginCode
+
+        LoginCode.objects.create(email="busy@example.com", code_hash="x", attempts=15)
+        self.assertContains(self.client.post("/login/", {"email": "busy@example.com"}), "Too many tries today")
+        self.assertEqual(mail.outbox, [])
+
+    def test_security_header_is_sent_and_pages_have_no_inline_scripts(self):
+        r = self.client.get("/")
+        self.assertIn("script-src 'self'", r["Content-Security-Policy"])
+        self.assertNotRegex(r.content.decode(), r"<script(?![^>]*\bsrc=)(?![^>]*application/json)")
 
 
 class OpsFlowTest(TestCase):

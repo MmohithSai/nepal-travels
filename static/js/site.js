@@ -57,3 +57,18 @@ if (map) {
     } catch (e) { /* offline for a moment; try again next time */ }
   }, 10000);
 }
+
+// Pay page: open Razorpay's checkout, then post its answer back for the server to verify.
+const checkoutData = document.getElementById('checkout');
+if (checkoutData && window.Razorpay) {
+  const form = document.getElementById('paid-form');
+  const options = JSON.parse(checkoutData.textContent);
+  options.handler = (r) => {
+    form.razorpay_payment_id.value = r.razorpay_payment_id;
+    form.razorpay_signature.value = r.razorpay_signature;
+    form.submit();
+  };
+  const open = () => new Razorpay(options).open();
+  document.getElementById('pay-btn').addEventListener('click', open);
+  open();
+}

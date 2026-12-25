@@ -12,4 +12,5 @@ urlpatterns = [
     path("trip/<int:pk>/manifest/", views.manifest, name="manifest"),
     path("b/<str:token>/", views.passengers, name="passengers"),
     path("report/", views.report, name="report"),
+    path("refund/<int:pk>/paid/", views.refund_paid, name="refund_paid"),
 ]

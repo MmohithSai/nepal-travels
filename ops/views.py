@@ -7,14 +7,16 @@ from functools import wraps
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, redirect_to_login
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 from django_otp import user_has_device
 from django_otp.forms import OTPAuthenticationForm
 
+from accounts.models import login_locked
 from bookings import services
 from bookings.models import Booking, Passenger, Payment, Refund, SeatClaim
 from bookings.views import get_booking, passenger_forms, save_passengers, seat_decks
@@ -22,10 +24,16 @@ from trips.models import TZ, Trip
 
 
 class OpsLoginForm(OTPAuthenticationForm):
-    """Password login. Users with an authenticator app set up must also give its code."""
+    """Password plus authenticator-app code. Only a development site (DEBUG=1) lets a user
+    with no authenticator set up in with the password alone."""
+
+    def clean(self):
+        if login_locked(self.cleaned_data.get("username")):
+            raise ValidationError("Too many wrong passwords. Try again in 15 minutes.")
+        return super().clean()
 
     def clean_otp(self, user):
-        if user and not self.cleaned_data.get("otp_token") and not user_has_device(user):
+        if settings.DEBUG and user and not self.cleaned_data.get("otp_token") and not user_has_device(user):
             return
         super().clean_otp(user)
 
@@ -36,7 +44,7 @@ class OpsLogin(LoginView):
 
 
 def ops_user(staff_only=False):
-    """Agents and staff only. In production, staff must have passed the authenticator-app step."""
+    """Agents and staff only. In production, both must have passed the authenticator-app step."""
 
     def decorator(view):
         @wraps(view)
@@ -47,8 +55,8 @@ def ops_user(staff_only=False):
             request.agent = getattr(user, "agent", None)
             if not user.is_staff and (staff_only or not request.agent):
                 raise PermissionDenied
-            if user.is_staff and not settings.DEBUG and not user.is_verified():
-                raise PermissionDenied("Staff must sign in with an authenticator code.")
+            if not settings.DEBUG and not user.is_verified():
+                raise PermissionDenied("Sign in with an authenticator code.")
             return view(request, *args, **kwargs)
 
         return wrapped
@@ -190,6 +198,17 @@ def report(request):
             "refund_total": refunds.aggregate(s=Sum("amount"))["s"] or 0,
             "refunds": refunds.select_related("payment__booking"),
             "orphans": orphans,
+            "cash_refunds": Refund.objects.filter(status=Refund.MANUAL).select_related("payment__booking__agent"),
             "stuck": stuck.select_related("payment__booking"),
         },
     )
+
+
+@require_POST
+@ops_user(staff_only=True)
+def refund_paid(request, pk):
+    """A clerk has handed the cash back. Marking it stops the same refund being collected twice."""
+    refund = get_object_or_404(Refund, pk=pk, status=Refund.MANUAL)
+    refund.status = Refund.DONE
+    refund.save(update_fields=["status"])
+    return redirect("ops:report")

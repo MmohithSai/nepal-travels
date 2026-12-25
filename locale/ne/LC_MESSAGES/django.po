@@ -413,3 +413,9 @@ msgid "India"
 msgstr "भारत"
 msgid "Nepal"
 msgstr "नेपाल"
+
+msgid "To cancel, first log in with the email used for this booking."
+msgstr "रद्द गर्न पहिले यो बुकिङ गर्दा प्रयोग गरेको इमेलबाट लगइन गर्नुहोस्।"
+
+msgid "Too many tries today. Please try again tomorrow."
+msgstr "आज धेरै पटक प्रयास भयो। कृपया भोलि फेरि प्रयास गर्नुहोस्।"

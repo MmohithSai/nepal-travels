@@ -117,6 +117,14 @@ class Bus(models.Model):
         return [a.strip() for a in self.amenities.split(",") if a.strip()]
 
 
+def check_fares(obj):
+    """A fare left at zero would sell free seats. Each seat type on the bus needs a price."""
+    kinds = set(obj.bus.layout.seats().values()) if obj.bus_id else set()
+    for kind in sorted(kinds):
+        if (getattr(obj, f"fare_{kind}") or 0) <= 0:
+            raise ValidationError({f"fare_{kind}": f"This bus has {kind} places. Enter their fare."})
+
+
 class Schedule(models.Model):
     """A repeating departure. The worker turns schedules into trips for the next 60 days."""
 
@@ -130,6 +138,9 @@ class Schedule(models.Model):
 
     def __str__(self):
         return f"{self.route} {self.departure_time:%H:%M}"
+
+    def clean(self):
+        check_fares(self)
 
 
 class Trip(models.Model):
@@ -153,6 +164,9 @@ class Trip(models.Model):
         first = self.route.stops.first()
         when = self.time_at(first) if first else self.departs_at
         return f"{self.route} {when:%d %b %Y %H:%M}"
+
+    def clean(self):
+        check_fares(self)
 
     def time_at(self, route_stop):
         """Local time the bus is at this stop (aware, in the stop's own time zone)."""

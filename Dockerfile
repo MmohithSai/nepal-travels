@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN export SECRET_KEY=build RAZORPAY_KEY_ID=build \
+RUN export SECRET_KEY=build RAZORPAY_KEY_ID=build CLIENT_IP_HEADER=HTTP_X_FORWARDED_FOR \
  && python manage.py collectstatic --noinput \
  && python manage.py compilemessages -v0
 RUN useradd -m app && chown -R app /app

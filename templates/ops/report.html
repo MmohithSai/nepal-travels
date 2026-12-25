@@ -17,6 +17,16 @@
   <div class="banner banner--ok"><p>Every payment matches a ticket or a refund.</p></div>
   {% endif %}
 
+  <h2 class="h3">Cash refunds to hand back</h2>
+  <table class="table">
+    <tr><th>PNR</th><th>Sold by</th><th class="num">Amount</th><th></th></tr>
+    {% for r in cash_refunds %}
+    <tr><td>{{ r.payment.booking.ref }}</td><td>{{ r.payment.booking.agent|default:"Counter" }}</td><td class="num">{{ r.amount|inr }}</td>
+      <td class="num"><form method="post" action="{% url 'ops:refund_paid' r.pk %}">{% csrf_token %}<button class="chip">Mark as paid</button></form></td></tr>
+    {% empty %}<tr><td colspan="4">None waiting.</td></tr>{% endfor %}
+  </table>
+  <p class="fine">Check this list before handing back cash. Once marked, the customer's page shows "Refunded".</p>
+
   <h2 class="h3">Money received</h2>
   <table class="table">
     <tr><th>How</th><th class="num">Payments</th><th class="num">Amount</th></tr>

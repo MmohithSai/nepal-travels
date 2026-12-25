@@ -2,7 +2,8 @@
 
 Start a production-style server on port 8001 first:
 
-    docker compose run -d --rm --name loadtest-web -p 8001:8000 -e DEBUG=0 -e RAZORPAY_KEY_ID=rzp_test_check web \
+    docker compose run -d --rm --name loadtest-web -p 8001:8000 -e DEBUG=0 -e RAZORPAY_KEY_ID=rzp_test_check \\
+        -e ALLOW_TEST_PAYMENTS=1 -e CLIENT_IP_HEADER=HTTP_X_FORWARDED_FOR web \
         sh -c "python manage.py collectstatic --noinput -v0 && gunicorn config.wsgi -b 0.0.0.0:8000 -w 5"
     python scripts/loadtest.py http://localhost:8001 --rps 50 --seconds 60
     docker stop loadtest-web

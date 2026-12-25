@@ -42,6 +42,7 @@ MIDDLEWARE = [
     "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.middleware.content_security_policy",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -98,6 +99,18 @@ STORAGES = {
     },
 }
 
+# Staff and agent logins: lock after repeated wrong passwords, and refuse weak passwords.
+AUTHENTICATION_BACKENDS = ["accounts.models.ThrottledBackend"]
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"django.contrib.auth.password_validation.{name}"}
+    for name in (
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    )
+]
+
 LOGIN_URL = "ops:login"
 LOGIN_REDIRECT_URL = "ops:dashboard"
 LOGOUT_REDIRECT_URL = "home"
@@ -122,6 +135,9 @@ RAZORPAY_KEY_SECRET = env("RAZORPAY_KEY_SECRET", "")
 RAZORPAY_WEBHOOK_SECRET = env("RAZORPAY_WEBHOOK_SECRET", "")
 if not DEBUG and not RAZORPAY_KEY_ID:
     raise RuntimeError("RAZORPAY_KEY_ID is not set")
+if not DEBUG and RAZORPAY_KEY_ID.startswith("rzp_test_") and env("ALLOW_TEST_PAYMENTS") != "1":
+    # With test keys anyone can "pay" with Razorpay's published test card and take real seats.
+    raise RuntimeError("Razorpay TEST keys on a production site. Use live keys, or set ALLOW_TEST_PAYMENTS=1 while rehearsing.")
 
 # Booking rules
 HOLD_MINUTES = 12
@@ -130,9 +146,12 @@ WEB_SALES_CLOSE_MINUTES = 30  # before boarding time
 SALES_WINDOW_DAYS = 60
 NPR_PER_INR = Decimal("1.6")  # fixed peg, shown for reference only
 GST_PERCENT = Decimal(env("GST_PERCENT", "5"))  # confirm with your CA
-MAX_PENDING_PER_IP = 8
+MAX_HELD_SEATS = 12  # unpaid seats one visitor (by address) or one agent may hold at once
 # REMOTE_ADDR locally; HTTP_CF_CONNECTING_IP behind Cloudflare; HTTP_X_FORWARDED_FOR behind Caddy alone
 CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", "REMOTE_ADDR")
+if not DEBUG and CLIENT_IP_HEADER == "REMOTE_ADDR":
+    # Behind the proxy every visitor would look like one address and the per-visitor limits would block everyone.
+    raise RuntimeError("CLIENT_IP_HEADER is not set (HTTP_X_FORWARDED_FOR behind Caddy, HTTP_CF_CONNECTING_IP behind Cloudflare)")
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

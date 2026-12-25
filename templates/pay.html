@@ -34,17 +34,6 @@
 {% if not fake %}
 {{ checkout|json_script:"checkout" }}
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<script>
-  const form = document.getElementById('paid-form');
-  const options = JSON.parse(document.getElementById('checkout').textContent);
-  options.handler = (r) => {
-    form.razorpay_payment_id.value = r.razorpay_payment_id;
-    form.razorpay_signature.value = r.razorpay_signature;
-    form.submit();
-  };
-  const open = () => new Razorpay(options).open();
-  document.getElementById('pay-btn').addEventListener('click', open);
-  open();
-</script>
+{# The code that opens the checkout is in static/js/site.js: inline scripts are blocked by the security header. #}
 {% endif %}
 {% endblock %}
