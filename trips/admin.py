@@ -29,7 +29,7 @@ class ScheduleAdmin(admin.ModelAdmin):
     list_display = ["route", "departure_time", "bus", "days", "fare_seater", "fare_sleeper", "active"]
     actions = ["make_trips"]
 
-    @admin.action(description="Create trips for the next 60 days now")
+    @admin.action(description="Create trips for the next 60 days now", permissions=["change"])
     def make_trips(self, request, queryset):
         messages.success(request, f"{generate_trips()} trips created.")
 
@@ -41,11 +41,14 @@ class TripAdmin(admin.ModelAdmin):
     date_hierarchy = "departs_at"
     actions = ["cancel_and_refund"]
 
-    @admin.action(description="Cancel trip and refund every booking in full")
+    @admin.action(description="Cancel trip and refund every booking in full", permissions=["change"])
     def cancel_and_refund(self, request, queryset):
         from bookings.models import Booking
         from bookings.services import cancel_booking
 
+        if queryset.count() != 1:  # one at a time: a mis-click must not refund a whole week
+            messages.error(request, "Select exactly one trip to cancel.")
+            return
         n = 0
         for trip in queryset:
             trip.status = Trip.CANCELLED
